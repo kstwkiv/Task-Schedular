@@ -12,7 +12,7 @@ import logging
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,6 +48,7 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 )
 async def create_job(
     body: JobCreateRequest,
+    response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> JobResponse:
     """
@@ -68,9 +69,10 @@ async def create_job(
                     "job_id": str(existing.id),
                 },
             )
-            # Return 200 (not 201) — FastAPI will use the route status_code
-            # unless we manually set it; we rely on the caller inspecting the
-            # returned job id to detect a duplicate.
+            # Override the default 201 status code to 200 on a cache hit.
+            # FastAPI uses the route-level status_code by default, so we
+            # must explicitly set response.status_code here.
+            response.status_code = status.HTTP_200_OK
             return JobResponse.model_validate(existing)
 
     # --- Create new job record ---
